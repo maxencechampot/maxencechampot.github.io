@@ -6,141 +6,10 @@
 <title>Admin — Portfolio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 <style>
-  :root {
-    --bg: #12141A;
-    --surface: #191C24;
-    --border: #262A35;
-    --text: #E4E6EA;
-    --muted: #8B909B;
-    --accent: #4FD1FF;
-    --accent-warm: #F2B84B;
-    --danger: #E8607A;
-  }
-
-  * { box-sizing: border-box; }
-
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'Inter', sans-serif;
-    line-height: 1.5;
-  }
-
-  main {
-    max-width: 640px;
-    margin: 0 auto;
-    padding: 64px 24px 96px;
-  }
-
-  h1 {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 1.75rem;
-    margin: 0 0 40px;
-  }
-
-  h2 {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 1rem;
-    font-weight: 500;
-    color: var(--muted);
-    margin: 0 0 16px;
-  }
-
-  section + section { margin-top: 40px; }
-
-  label {
-    display: block;
-    font-size: 0.85rem;
-    color: var(--muted);
-    margin: 14px 0 6px;
-  }
-
-  input, textarea {
-    width: 100%;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    color: var(--text);
-    padding: 10px 12px;
-    font-family: 'Inter', sans-serif;
-    font-size: 0.95rem;
-  }
-
-  input:focus, textarea:focus {
-    outline: none;
-    border-color: var(--accent);
-  }
-
-  textarea { resize: vertical; min-height: 90px; }
-
-  button {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 0.9rem;
-    border: none;
-    border-radius: 4px;
-    padding: 10px 18px;
-    cursor: pointer;
-  }
-
-  .btn-primary {
-    background: var(--accent);
-    color: #0B1015;
-    margin-top: 20px;
-  }
-
-  .btn-danger {
-    background: transparent;
-    color: var(--danger);
-    border: 1px solid var(--danger);
-    padding: 6px 12px;
-    font-size: 0.8rem;
-  }
-
-  .btn-secondary {
-    background: transparent;
-    color: var(--muted);
-    border: 1px solid var(--border);
-  }
-
-  #auth-section form { max-width: 320px; }
-
-  .project-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 14px 16px;
-    margin-bottom: 10px;
-  }
-
-  .project-row .info { min-width: 0; }
-
-  .project-row .info strong {
-    display: block;
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 0.95rem;
-  }
-
-  .project-row .info span {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.78rem;
-    color: var(--muted);
-  }
-
-  .message {
-    font-size: 0.85rem;
-    margin-top: 14px;
-  }
-
-  .message.error { color: var(--danger); }
-  .message.success { color: var(--accent); }
-
-  [hidden] { display: none !important; }
+  .form-actions { display:flex; gap:0.75rem; align-items:center; }
+  .project-row .row-actions { display:flex; gap:0.5rem; }
 </style>
 </head>
 <body>
@@ -164,8 +33,11 @@
   <!-- Panneau admin, masqué tant qu'on n'est pas connecté -->
   <section id="admin-section" hidden>
     <div style="display:flex; justify-content:space-between; align-items:center;">
-      <h2>Ajouter un projet</h2>
-      <button id="logout-btn" class="btn-secondary">Se déconnecter</button>
+      <h2 id="form-title">Ajouter un projet</h2>
+      <div class="form-actions">
+        <a href="associations.html" class="btn-secondary">Gérer les associations</a>
+        <button id="logout-btn" class="btn-secondary">Se déconnecter</button>
+      </div>
     </div>
 
     <form id="project-form">
@@ -196,7 +68,10 @@
       <label for="demo_url">Lien démo</label>
       <input type="url" id="demo_url">
 
-      <button type="submit" class="btn-primary">Ajouter le projet</button>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary">Ajouter le projet</button>
+        <button type="button" id="cancel-edit-btn" class="btn-secondary" hidden>Annuler la modification</button>
+      </div>
     </form>
     <p id="form-message" class="message" hidden></p>
 
@@ -217,9 +92,12 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const authSection = document.getElementById('auth-section');
 const adminSection = document.getElementById('admin-section');
 
+// Cache local des projets chargés, utilisé pour pré-remplir le formulaire d'édition
+let projectsCache = [];
+// null = mode "ajout", sinon = id du projet en cours de modification
+let editingProjectId = null;
+
 // -- 1. Gestion de la session ------------------------------------------
-// onAuthStateChange se déclenche à la connexion, déconnexion, et au
-// rechargement de la page si une session existe déjà (persistée localement).
 supabase.auth.onAuthStateChange((_event, session) => {
   toggleUI(session);
   if (session) loadProjects();
@@ -251,7 +129,7 @@ document.getElementById('logout-btn').addEventListener('click', () => {
   supabase.auth.signOut();
 });
 
-// -- 3. Ajout d'un projet ------------------------------------------------
+// -- 3. Ajout / modification d'un projet ---------------------------------
 function slugify(text) {
   return text
     .toLowerCase()
@@ -259,6 +137,38 @@ function slugify(text) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
 }
+
+function enterEditMode(project) {
+  editingProjectId = project.id;
+
+  document.getElementById('title').value = project.title || '';
+  document.getElementById('slug').value = project.slug || '';
+  document.getElementById('summary').value = project.summary || '';
+  document.getElementById('description').value = project.description || '';
+  document.getElementById('date').value = project.date || '';
+  document.getElementById('category').value = project.category || '';
+  document.getElementById('tech_stack').value = (project.tech_stack || []).join(', ');
+  document.getElementById('github_url').value = project.github_url || '';
+  document.getElementById('demo_url').value = project.demo_url || '';
+
+  document.getElementById('form-title').textContent = `Modifier « ${project.title} »`;
+  document.querySelector('#project-form button[type="submit"]').textContent = 'Mettre à jour le projet';
+  document.getElementById('cancel-edit-btn').hidden = false;
+
+  document.getElementById('project-form').scrollIntoView({ behavior: 'smooth' });
+}
+
+function exitEditMode() {
+  editingProjectId = null;
+  document.getElementById('form-title').textContent = 'Ajouter un projet';
+  document.querySelector('#project-form button[type="submit"]').textContent = 'Ajouter le projet';
+  document.getElementById('cancel-edit-btn').hidden = true;
+}
+
+document.getElementById('cancel-edit-btn').addEventListener('click', () => {
+  document.getElementById('project-form').reset();
+  exitEditMode();
+});
 
 document.getElementById('project-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -280,23 +190,29 @@ document.getElementById('project-form').addEventListener('submit', async (e) => 
     demo_url: document.getElementById('demo_url').value || null
   };
 
-  const { error } = await supabase.from('projects').insert([payload]);
+  let error;
+  if (editingProjectId) {
+    ({ error } = await supabase.from('projects').update(payload).eq('id', editingProjectId));
+  } else {
+    ({ error } = await supabase.from('projects').insert([payload]));
+  }
 
   msg.hidden = false;
   if (error) {
     msg.className = 'message error';
     msg.textContent = error.message.includes('duplicate')
       ? 'Ce slug existe déjà, choisissez-en un autre.'
-      : 'Erreur lors de l\'ajout.';
+      : 'Erreur lors de l\'enregistrement.';
   } else {
     msg.className = 'message success';
-    msg.textContent = 'Projet ajouté.';
+    msg.textContent = editingProjectId ? 'Projet mis à jour.' : 'Projet ajouté.';
     e.target.reset();
+    exitEditMode();
     loadProjects();
   }
 });
 
-// -- 4. Liste + suppression ------------------------------------------------
+// -- 4. Liste + modification + suppression -------------------------------
 async function loadProjects() {
   const list = document.getElementById('project-list');
   const { data, error } = await supabase
@@ -309,6 +225,8 @@ async function loadProjects() {
     return;
   }
 
+  projectsCache = data;
+
   if (data.length === 0) {
     list.innerHTML = '<p class="message">Aucun projet pour le moment.</p>';
     return;
@@ -320,9 +238,19 @@ async function loadProjects() {
         <strong>${p.title}</strong>
         <span>${p.date} · ${p.slug}</span>
       </div>
-      <button class="btn-danger" data-id="${p.id}">Supprimer</button>
+      <div class="row-actions">
+        <button class="btn-secondary btn-edit" data-id="${p.id}">Modifier</button>
+        <button class="btn-danger" data-id="${p.id}">Supprimer</button>
+      </div>
     </div>
   `).join('');
+
+  list.querySelectorAll('.btn-edit').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const project = projectsCache.find(p => p.id === btn.dataset.id);
+      if (project) enterEditMode(project);
+    });
+  });
 
   list.querySelectorAll('.btn-danger').forEach(btn => {
     btn.addEventListener('click', () => deleteProject(btn.dataset.id));
@@ -336,6 +264,10 @@ async function deleteProject(id) {
   if (error) {
     alert('Erreur lors de la suppression.');
     return;
+  }
+  if (editingProjectId === id) {
+    document.getElementById('project-form').reset();
+    exitEditMode();
   }
   loadProjects();
 }
