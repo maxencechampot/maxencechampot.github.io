@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Associations — Portfolio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+
+  ::-webkit-scrollbar{
+    width: 0px;
+  }
+  /* La page associations sort de la contrainte max-width du <main> (pensée
+     pour les pages de contenu) : c'est un écran de gestion, on lui laisse
+     toute la largeur de la fenêtre avec une marge externe d'environ 5%. */
+  #assoc-section {
+    width: 100vw;
+    position: relative;
+    left: 50%;
+    transform: translateX(-50%);
+    box-sizing: border-box;
+    padding: 0 5vw;
+  }
+
+  .assoc-header { display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; }
+  .assoc-grid {
+    display:grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap:1.25rem;
+    margin-top:1.5rem;
+  }
+  .assoc-col {
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+  }
+  .assoc-col h3 { margin:0 0 0.75rem 0; }
+  .assoc-col .col-count { font-weight:400; font-size:0.85em; opacity:0.7; }
+  .assoc-list {
+    border:1px solid var(--border-color, #ddd);
+    border-radius:8px;
+    max-height:420px;
+    overflow-y:auto;
+    padding:0.25rem;
+    flex:1;
+  }
+  /* Checkbox + label : on force la largeur de la case (certains style.css
+     globaux appliquent width:100% à tous les <input>, ce qui étire la
+     checkbox et repousse le texte très loin à droite). */
+  .assoc-item {
+    display:flex;
+    align-items:flex-start;
+    gap:0.5em;
+    padding:0.4rem 0.5rem;
+    border-radius:6px;
+    cursor:pointer;
+  }
+  .assoc-item:hover { background:rgba(0,0,0,0.04); }
+  .assoc-item input[type="checkbox"] {
+    appearance: auto;
+    width: 1em;
+    height: 1em;
+    min-width: 1em;
+    flex: 0 0 auto;
+    margin: 0.15em 0 0 0;
+  }
+  .assoc-item .assoc-item-label { display:flex; flex-direction:column; min-width:0; }
+  .assoc-item .assoc-item-sub { font-size:0.8em; opacity:0.65; }
+  .assoc-empty { padding:0.75rem 0.5rem; opacity:0.6; font-size:0.9em; }
+  .add-row { display:flex; gap:0.5rem; margin-top:0.6rem; }
+  .add-row input { flex:1; }
+  .assoc-footer {
+    margin-top:1.5rem;
+    display:flex;
+    align-items:center;
+    gap:1rem;
+  }
+
+  @media (max-width: 900px) {
+    .assoc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 520px) {
+    .assoc-grid { grid-template-columns: 1fr; }
+    #assoc-section { padding: 0 4vw; }
+  }
+</style>
+</head>
+<body>
+
+<main>
+  <!-- Formulaire de connexion (même logique que la page admin) -->
+  <section id="auth-section">
+    <h1>Associations</h1>
+    <h2>Connexion</h2>
+    <form id="login-form">
+      <label for="email">Email</label>
+      <input type="email" id="email" required>
+      <label for="password">Mot de passe</label>
+      <input type="password" id="password" required>
+      <button type="submit" class="btn-primary">Se connecter</button>
+    </form>
+    <p id="login-message" class="message error" hidden></p>
+  </section>
+
+  <section id="assoc-section" hidden>
+    <div class="assoc-header">
+      <h1>Associations</h1>
+      <div>
+        <a href="admin.html" class="btn-secondary">← Retour à l'admin</a>
+        <button id="logout-btn" class="btn-secondary">Se déconnecter</button>
+      </div>
+    </div>
+    <p class="message">Cochez un ou plusieurs projets, puis les éléments à leur associer, et cliquez sur « Enregistrer ». Les associations existantes ne sont jamais retirées ni dupliquées.</p>
+
+    <div class="assoc-grid">
+      <div class="assoc-col">
+        <h3>Projets <span class="col-count" id="projects-count"></span></h3>
+        <div class="assoc-list" id="projects-list">Chargement…</div>
+      </div>
+
+      <div class="assoc-col">
+        <h3>Stack technique <span class="col-count" id="tech-count"></span></h3>
+        <div class="assoc-list" id="tech-list">Chargement…</div>
+        <div class="add-row">
+          <input type="text" id="new-tech-input" placeholder="Nouvelle techno (ex : Kubernetes)">
+          <button type="button" id="add-tech-btn" class="btn-secondary">+ Ajouter</button>
+        </div>
+      </div>
+
+      <div class="assoc-col">
+        <h3>Tags <span class="col-count" id="tags-count"></span></h3>
+        <div class="assoc-list" id="tags-list">Chargement…</div>
+        <div class="add-row">
+          <input type="text" id="new-tag-input" placeholder="Nouveau tag (ex : Recherche)">
+          <button type="button" id="add-tag-btn" class="btn-secondary">+ Ajouter</button>
+        </div>
+      </div>
+
+      <div class="assoc-col">
+        <h3>Apprentissages critiques <span class="col-count" id="ac-count"></span></h3>
+        <div class="assoc-list" id="ac-list">Chargement…</div>
+      </div>
+    </div>
+
+    <div class="assoc-footer">
+      <button type="button" id="save-btn" class="btn-primary">Enregistrer les associations</button>
+      <p id="save-message" class="message" hidden></p>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const SUPABASE_URL = 'https://trfqnyhjbioclkzxxpii.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_1yI6MW4R3UNfFPt_YdmL0A_fRu9JPCe';
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const authSection = document.getElementById('auth-section');
+const assocSection = document.getElementById('assoc-section');
+
+supabase.auth.onAuthStateChange((_event, session) => {
+  authSection.hidden = !!session;
+  assocSection.hidden = !session;
+  if (session) loadAll();
+});
+
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = document.getElementById('email').value;
+  const password = document.getElementById('password').value;
+  const msg = document.getElementById('login-message');
+
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) {
+    msg.textContent = 'Identifiants invalides.';
+    msg.hidden = false;
+  } else {
+    msg.hidden = true;
+  }
+});
+
+document.getElementById('logout-btn').addEventListener('click', () => {
+  supabase.auth.signOut();
+});
+
+// -- Rendu générique d'une liste de checkboxes ----------------------------
+function renderCheckboxList(containerId, items, { getId, getLabel, getSub } = {}) {
+  const container = document.getElementById(containerId);
+  if (!items || items.length === 0) {
+    container.innerHTML = '<p class="assoc-empty">Aucun élément pour le moment.</p>';
+    return;
+  }
+  container.innerHTML = items.map(item => {
+    const id = getId(item);
+    const label = getLabel(item);
+    const sub = getSub ? getSub(item) : '';
+    return `
+      <label class="assoc-item">
+        <input type="checkbox" value="${id}">
+        <span class="assoc-item-label">
+          <span>${label}</span>
+          ${sub ? `<span class="assoc-item-sub">${sub}</span>` : ''}
+        </span>
+      </label>
+    `;
+  }).join('');
+}
+
+function getCheckedValues(containerId) {
+  return Array.from(document.querySelectorAll(`#${containerId} input[type="checkbox"]:checked`))
+    .map(cb => cb.value);
+}
+
+function getCheckedValueSet(containerId) {
+  return new Set(getCheckedValues(containerId));
+}
+
+function restoreChecked(containerId, checkedSet, forceCheckId) {
+  document.querySelectorAll(`#${containerId} input[type="checkbox"]`).forEach(cb => {
+    if (checkedSet.has(cb.value) || cb.value === forceCheckId) cb.checked = true;
+  });
+}
+
+// -- Chargement des 4 colonnes ---------------------------------------------
+async function loadProjectsColumn() {
+  const { data, error } = await supabase
+    .from('projects')
+    .select('id, title, date, slug')
+    .order('date', { ascending: false });
+
+  if (error) {
+    document.getElementById('projects-list').innerHTML = '<p class="message error">Erreur de chargement.</p>';
+    return;
+  }
+  renderCheckboxList('projects-list', data, {
+    getId: p => p.id,
+    getLabel: p => p.title,
+    getSub: p => `${p.date} · ${p.slug}`
+  });
+  document.getElementById('projects-count').textContent = `(${data.length})`;
+}
+
+async function loadTechStackColumn(forceCheckId) {
+  const checked = getCheckedValueSet('tech-list');
+  const { data, error } = await supabase
+    .from('tech_stack')
+    .select('id, label')
+    .order('label', { ascending: true });
+
+  if (error) {
+    document.getElementById('tech-list').innerHTML = '<p class="message error">Erreur de chargement.</p>';
+    return;
+  }
+  renderCheckboxList('tech-list', data, { getId: t => t.id, getLabel: t => t.label });
+  restoreChecked('tech-list', checked, forceCheckId);
+  document.getElementById('tech-count').textContent = `(${data.length})`;
+}
+
+async function loadTagsColumn(forceCheckId) {
+  const checked = getCheckedValueSet('tags-list');
+  const { data, error } = await supabase
+    .from('tags')
+    .select('id, label')
+    .order('label', { ascending: true });
+
+  if (error) {
+    document.getElementById('tags-list').innerHTML = '<p class="message error">Erreur de chargement.</p>';
+    return;
+  }
+  renderCheckboxList('tags-list', data, { getId: t => t.id, getLabel: t => t.label });
+  restoreChecked('tags-list', checked, forceCheckId);
+  document.getElementById('tags-count').textContent = `(${data.length})`;
+}
+
+async function loadApprentissagesColumn() {
+  const { data, error } = await supabase
+    .from('apprentissage_critique')
+    .select('id, label, niveau:niveau(label, competence:competence(label), grade:grade(label))')
+    .order('id', { ascending: true });
+
+  if (error) {
+    document.getElementById('ac-list').innerHTML = '<p class="message error">Erreur de chargement.</p>';
+    return;
+  }
+  renderCheckboxList('ac-list', data, {
+    getId: a => a.id,
+    getLabel: a => a.label,
+    getSub: a => a.niveau
+      ? [a.niveau.grade?.label, a.niveau.competence?.label, a.niveau.label].filter(Boolean).join(' · ')
+      : ''
+  });
+  document.getElementById('ac-count').textContent = `(${data.length})`;
+}
+
+async function loadAll() {
+  await Promise.all([
+    loadProjectsColumn(),
+    loadTechStackColumn(),
+    loadTagsColumn(),
+    loadApprentissagesColumn()
+  ]);
+}
+
+// -- Ajout à la volée d'une techno / d'un tag ------------------------------
+async function addLookupValue({ table, inputId, reload }) {
+  const input = document.getElementById(inputId);
+  const label = input.value.trim();
+  if (!label) return;
+
+  // On cherche d'abord si l'élément existe déjà (insensible à la casse)
+  const { data: existing, error: searchError } = await supabase
+    .from(table)
+    .select('id, label')
+    .ilike('label', label);
+
+  if (searchError) {
+    alert('Erreur lors de la recherche : ' + searchError.message);
+    return;
+  }
+
+  let targetId;
+  if (existing && existing.length > 0) {
+    targetId = existing[0].id;
+  } else {
+    const { data: inserted, error: insertError } = await supabase
+      .from(table)
+      .insert([{ label }])
+      .select()
+      .single();
+    if (insertError) {
+      alert('Erreur lors de la création : ' + insertError.message);
+      return;
+    }
+    targetId = inserted.id;
+  }
+
+  input.value = '';
+  await reload(targetId);
+}
+
+document.getElementById('add-tech-btn').addEventListener('click', () => {
+  addLookupValue({ table: 'tech_stack', inputId: 'new-tech-input', reload: loadTechStackColumn });
+});
+
+document.getElementById('add-tag-btn').addEventListener('click', () => {
+  addLookupValue({ table: 'tags', inputId: 'new-tag-input', reload: loadTagsColumn });
+});
+
+// -- Enregistrement des associations (bulk, sans doublons) -----------------
+document.getElementById('save-btn').addEventListener('click', async () => {
+  const saveMsg = document.getElementById('save-message');
+  saveMsg.hidden = false;
+  saveMsg.className = 'message';
+  saveMsg.textContent = 'Enregistrement…';
+
+  const projectIds = getCheckedValues('projects-list');
+  const techIds = getCheckedValues('tech-list');
+  const tagIds = getCheckedValues('tags-list');
+  const acIds = getCheckedValues('ac-list');
+
+  if (projectIds.length === 0) {
+    saveMsg.className = 'message error';
+    saveMsg.textContent = 'Sélectionnez au moins un projet.';
+    return;
+  }
+  if (techIds.length === 0 && tagIds.length === 0 && acIds.length === 0) {
+    saveMsg.className = 'message error';
+    saveMsg.textContent = 'Sélectionnez au moins un élément à associer (tech, tag ou apprentissage critique).';
+    return;
+  }
+
+  const techRows = projectIds.flatMap(pid => techIds.map(tid => ({ project_id: pid, tech_stack_id: tid })));
+  const tagRows = projectIds.flatMap(pid => tagIds.map(tid => ({ project_id: pid, tag_id: tid })));
+  const acRows = projectIds.flatMap(pid => acIds.map(aid => ({ project_id: pid, apprentissage_critique_id: aid })));
+
+  const errors = [];
+
+  if (techRows.length) {
+    const { error } = await supabase
+      .from('project_tech_stack')
+      .upsert(techRows, { onConflict: 'project_id,tech_stack_id', ignoreDuplicates: true });
+    if (error) errors.push('stack technique : ' + error.message);
+  }
+  if (tagRows.length) {
+    const { error } = await supabase
+      .from('project_tags')
+      .upsert(tagRows, { onConflict: 'project_id,tag_id', ignoreDuplicates: true });
+    if (error) errors.push('tags : ' + error.message);
+  }
+  if (acRows.length) {
+    const { error } = await supabase
+      .from('project_apprentissage_critique')
+      .upsert(acRows, { onConflict: 'project_id,apprentissage_critique_id', ignoreDuplicates: true });
+    if (error) errors.push('apprentissages critiques : ' + error.message);
+  }
+
+  if (errors.length) {
+    saveMsg.className = 'message error';
+    saveMsg.textContent = 'Erreur(s) : ' + errors.join(' / ');
+  } else {
+    saveMsg.className = 'message success';
+    saveMsg.textContent = `Associations enregistrées pour ${projectIds.length} projet(s).`;
+  }
+});
+</script>
+
+</body>
+</html>
